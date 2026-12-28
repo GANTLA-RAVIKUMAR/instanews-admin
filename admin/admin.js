@@ -172,7 +172,7 @@
   function fill() {
     var s = chosen();
     $('title').value = s ? s.headline : '';
-    var first = s ? (s.summary.match(/^.*?[.!?](?=\s|$)/) || [s.summary])[0] : '';
+    var first = s ? (s.summary.match(/^.{40,}?[.!?](?=\s|$)/) || [s.summary])[0] : '';
     $('body').value = first.slice(0, 240);
     preview();
   }
