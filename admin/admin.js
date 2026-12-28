@@ -40,6 +40,7 @@
     if (m < 1440) return Math.floor(m / 60) + ' h ' + (m % 60) + ' min';
     return Math.floor(m / 1440) + ' days';
   }
+  function stories(n) { return n + (n === 1 ? ' story' : ' stories'); }
   function clock(iso) {
     var d = new Date(iso);
     var time = d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
@@ -108,6 +109,7 @@
       ? 'No phone has turned on alerts yet. People with the app open still see it.'
       : 'Goes to ' + state.phones + (state.phones === 1 ? ' phone' : ' phones') + ' with alerts on, and to everyone with the app open.';
 
+    showDrafts();
     showStories();
 
     var runs = $('runs');
@@ -136,12 +138,15 @@
   /** Reports on the update that was started with the button. */
   function follow() {
     var mine = state.runs.find(function (r) { return Date.parse(r.startedAt) >= run.since - 60000; });
-    var fresh = state.lastUpdate && Date.parse(state.lastUpdate) > run.since;
+    var ready = state.drafts.filter(function (d) { return Date.parse(d.added_at) > run.since; }).length;
     if (mine && mine.status === 'completed') {
       run = null;
       $('fetch').disabled = false;
       if (mine.conclusion !== 'success') note('fetch-note', 'The update failed. Try again in a few minutes.', 'bad');
-      else if (fresh) note('fetch-note', state.lastUpdateCount + ' new stories are in the feed.', 'good');
+      else if (ready) {
+        note('fetch-note', stories(ready) + ' ready. Check them below, then publish.', 'good');
+        $('review').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
       else note('fetch-note', 'Checked: there are no new stories right now.', 'good');
     } else if (now() - run.since > 15 * 60000) {
       run = null;
@@ -151,6 +156,96 @@
       note('fetch-note', mine && mine.status === 'in_progress' ? 'Agents are collecting and writing news. This takes 1 to 3 minutes.' : 'Starting the news agents.', 'busy');
     }
   }
+
+  // -- Drafts ---------------------------------------------------------------
+
+  var unticked = {};     // ids the admin does not want; survives refreshes
+  function ticked() {
+    return state.drafts.filter(function (d) { return !unticked[d.id]; }).map(function (d) { return d.id; });
+  }
+  function countDrafts() {
+    var n = ticked().length;
+    $('publish').textContent = n ? 'Publish ' + stories(n) : 'Publish news';
+    $('publish').disabled = $('discard').disabled = !n;
+  }
+  function showDrafts() {
+    $('review').hidden = !state.drafts.length;
+    var list = $('drafts');
+    // Redrawing would close an open summary, so only when the list changed.
+    var ids = state.drafts.map(function (d) { return d.id; }).join();
+    if (list.dataset.ids !== ids) {
+      list.dataset.ids = ids;
+      list.replaceChildren.apply(list, state.drafts.map(draftRow));
+    }
+    countDrafts();
+  }
+  function draftRow(d) {
+    var row = document.createElement('li');
+    var label = document.createElement('label');
+    var box = document.createElement('input');
+    var text = document.createElement('div');
+    var title = document.createElement('b');
+    var category = document.createElement('span');
+    box.type = 'checkbox';
+    box.checked = !unticked[d.id];
+    box.addEventListener('change', function () {
+      if (box.checked) delete unticked[d.id]; else unticked[d.id] = true;
+      countDrafts();
+    });
+    label.append(box);
+    if (d.image_url) {
+      var photo = document.createElement('img');
+      photo.src = d.image_url;
+      photo.alt = '';
+      photo.loading = 'lazy';
+      label.append(photo);
+    }
+    title.textContent = d.headline;
+    category.className = 'sub';
+    category.textContent = NAMES[d.category] || d.category;
+    text.append(title, category);
+    label.append(text);
+
+    var more = document.createElement('details');
+    var summary = document.createElement('summary');
+    summary.textContent = 'Read the story';
+    more.append(summary, d.summary);
+    if (/^https?:/.test(d.source_url || '')) {
+      var link = document.createElement('a');
+      link.href = d.source_url;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      link.textContent = 'Source';
+      more.append(' ', link);
+    }
+    row.append(label, more);
+    return row;
+  }
+
+  async function settle(action, doing, done) {
+    $('publish').disabled = $('discard').disabled = true;
+    note('review-note', doing, 'busy');
+    try {
+      var result = await api(action, { ids: ticked() });
+      note('review-note', '');
+      note('fetch-note', '');
+      $('published-note').textContent = stories(result.count) + ' ' + done;
+      $('published-note').hidden = false;
+      edited = false;
+      await refresh();
+    } catch (e) {
+      note('review-note', e.message, 'bad');
+      countDrafts();
+    }
+  }
+  $('publish').addEventListener('click', function () {
+    settle('publish', 'Publishing', 'published. Readers can see them in the app now.');
+  });
+  $('discard').addEventListener('click', function () {
+    if (confirm('Discard ' + stories(ticked().length) + '? They will not be fetched again.')) {
+      settle('discard', 'Discarding', 'discarded.');
+    }
+  });
 
   // -- Notification form ----------------------------------------------------
 
@@ -206,6 +301,7 @@
 
   $('fetch').addEventListener('click', async function () {
     $('fetch').disabled = true;
+    $('published-note').hidden = true;
     note('fetch-note', 'Starting the news agents.', 'busy');
     var since = now();
     try {
