@@ -203,6 +203,10 @@
     title.textContent = d.headline;
     category.className = 'sub';
     category.textContent = NAMES[d.category] || d.category;
+    // Not from the news agents: check the facts and the photo before publishing.
+    if (d.source_tag === 'User Submitted') {
+      category.textContent += (d.location ? ', ' + d.location : '') + '. Sent by reader ' + d.author_name + ' (' + d.author_handle + ')';
+    }
     text.append(title, category);
     label.append(text);
 
