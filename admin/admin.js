@@ -4,7 +4,7 @@
   'use strict';
 
   var API = 'https://tabbqnjagvddphmlvmut.supabase.co/functions/v1/newsroom-admin';
-  var NAMES = { local: 'Local', stock: 'Stock', sports: 'Sports', movies: 'Movies', tech: 'Tech' };
+  var NAMES = { local: 'Local', stock: 'Stock', sports: 'Sports', movies: 'Movies', tech: 'Tech', jobs: 'Jobs' };
   var $ = function (id) { return document.getElementById(id); };
   var session = localStorage.getItem('instanews-admin');
   var state = null;      // last status answer
