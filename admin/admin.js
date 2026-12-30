@@ -1,4 +1,4 @@
-// Instanews admin. All checks happen in the newsroom-admin Edge Function;
+// InstaNews admin. All checks happen in the newsroom-admin Edge Function;
 // this page holds no secret, only the session it hands out.
 (function () {
   'use strict';
