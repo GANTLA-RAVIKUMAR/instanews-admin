@@ -80,6 +80,12 @@
   .drafts details { padding: 0 0 12px 34px; font-size: 14px; color: var(--sub); }
   .drafts summary { cursor: pointer; padding: 4px 0; }
   .drafts a { color: var(--accent); }
+  .reports li { display: block; padding: 14px 0; }
+  .reports b { display: block; font-size: 15px; font-weight: 600; line-height: 1.4; overflow-wrap: anywhere; }
+  .reports p { margin-top: 4px; overflow-wrap: anywhere; }
+  .reports a { color: var(--accent); }
+  .reports .actions { display: flex; gap: 8px; margin-top: 10px; }
+  .reports button.remove { color: var(--bad); border-color: var(--bad); }
   button.quiet { background: none; color: var(--bad); margin-top: 8px; font-size: 15px; }
   .outside { margin: 0 4px 16px; }
   .busy::before { content: ""; display: inline-block; width: 12px; height: 12px; margin-right: 8px; vertical-align: -1px; border: 2px solid var(--line); border-top-color: var(--accent); border-radius: 50%; animation: spin .8s linear infinite; }
@@ -140,6 +146,13 @@
       <p class="note" id="review-note" role="status"></p>
     </section>
     <p class="note good outside" id="published-note" role="status" hidden></p>
+
+    <section id="reported" aria-labelledby="reported-title" hidden>
+      <h2 id="reported-title">Reported by readers</h2>
+      <p class="sub">Remove takes it down for everyone. Keep closes the report.</p>
+      <ul class="reports" id="reports"></ul>
+      <p class="note" id="report-note" role="status"></p>
+    </section>
 
     <section aria-labelledby="notify-title">
       <h2 id="notify-title">Send a notification</h2>

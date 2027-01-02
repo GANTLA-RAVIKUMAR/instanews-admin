@@ -110,6 +110,7 @@
       : 'Goes to ' + state.phones + (state.phones === 1 ? ' phone' : ' phones') + ' with alerts on, and to everyone with the app open.';
 
     showDrafts();
+    showReports();
     showStories();
 
     var runs = $('runs');
@@ -250,6 +251,74 @@
       settle('discard', 'Discarding', 'discarded.');
     }
   });
+
+  // -- Reports ----------------------------------------------------------------
+
+  var REASONS = {
+    'false': 'False or misleading', photo: 'Wrong photo', abuse: 'Hate or abuse', adult: 'Violent or sexual',
+    spam: 'Spam', copyright: 'Copied', other: 'Something else'
+  };
+  function showReports() {
+    var reports = state.reports || [];
+    $('reported').hidden = !reports.length;
+    var list = $('reports');
+    // Redrawing would lose the keyboard focus, so only when something changed.
+    var key = JSON.stringify(reports);
+    if (list.dataset.key === key) return;
+    list.dataset.key = key;
+    list.replaceChildren.apply(list, reports.map(reportRow));
+  }
+  function reportRow(r) {
+    var row = document.createElement('li');
+    var words = document.createElement('b');
+    var about = document.createElement('p');
+    var why = document.createElement('p');
+    words.textContent = r.content;
+    about.className = 'sub';
+    about.textContent = (r.type === 'post' ? 'Story by ' : 'Comment by ') + r.author + '. ' +
+      r.count + (r.count === 1 ? ' report' : ' reports') + ', last ' + clock(r.latest) + '. ';
+    var link = document.createElement('a');
+    link.href = 'https://instanews.live/?news=' + encodeURIComponent(r.cardId);
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    link.textContent = r.type === 'post' ? 'Open story' : 'Open its story';
+    about.append(link);
+    why.textContent = Object.keys(r.reasons).map(function (k) {
+      return (REASONS[k] || k) + (r.reasons[k] > 1 ? ' (' + r.reasons[k] + ')' : '');
+    }).join(', ');
+    row.append(words, about, why);
+    r.details.forEach(function (text) {
+      var said = document.createElement('p');
+      said.className = 'sub';
+      said.textContent = '\u201C' + text + '\u201D';
+      row.append(said);
+    });
+    var actions = document.createElement('div');
+    actions.className = 'actions';
+    [['Remove', true], ['Keep', false]].forEach(function (choice) {
+      var button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'plain' + (choice[1] ? ' remove' : '');
+      button.textContent = choice[0];
+      button.addEventListener('click', function () { settleReport(r, choice[1], actions); });
+      actions.append(button);
+    });
+    row.append(actions);
+    return row;
+  }
+  async function settleReport(r, remove, actions) {
+    if (remove && !confirm('Remove this ' + (r.type === 'post' ? 'story' : 'comment') + ' for everyone?\n\n' + r.content)) return;
+    actions.querySelectorAll('button').forEach(function (b) { b.disabled = true; });
+    note('report-note', 'Saving', 'busy');
+    try {
+      await api('settle-report', { type: r.type, id: r.id, remove: remove });
+      note('report-note', '');
+      await refresh();
+    } catch (e) {
+      note('report-note', e.message, 'bad');
+      actions.querySelectorAll('button').forEach(function (b) { b.disabled = false; });
+    }
+  }
 
   // -- Notification form ----------------------------------------------------
 
